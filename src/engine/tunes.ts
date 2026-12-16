@@ -23,6 +23,8 @@ export type TuneChord = {
 export type Tune = {
   id: string;
   title: string;
+  /** 곡 고르는 버튼에 쓰는 짧은 이름 */
+  short: string;
   composer: string;
   /** 조성 (pitch class) — 표시용 */
   keyPc: number;
@@ -38,6 +40,7 @@ const bar = (...chords: [number, ChordQuality, string, number?][]): TuneChord[] 
 export const DAYS_OF_WINE_AND_ROSES: Tune = {
   id: 'days-of-wine-and-roses',
   title: 'The Days of Wine and Roses',
+  short: 'Wine and Roses',
   composer: 'Mancini',
   keyPc: 5,
   beatsPerBar: 4,
@@ -77,7 +80,60 @@ export const DAYS_OF_WINE_AND_ROSES: Tune = {
   ],
 };
 
-export const TUNES: Tune[] = [DAYS_OF_WINE_AND_ROSES];
+
+/** I'm Beginning to See the Light — Ellington·Hodges·James·George, C장조 AABA.
+ *  차트의 반복과 1·2번 엔딩을 펴서 34마디 (마지막 A에서 D7·G7이 한 마디씩 늘어난다). */
+const SEE_THE_LIGHT_A = (last: boolean): TuneChord[][] => [
+  bar([0, 'maj7', 'C6', 2], [5, 'm6', 'F−6', 2]),
+  bar([0, 'maj7', 'C6', 2], [9, 'dom7', 'A7', 2]),
+  bar([2, 'dom7', 'D7', 2], [7, 'dom7', 'G7', 2]),
+  bar([3, 'm7', 'E♭−7', 2], [8, 'dom7', 'A♭7', 2]),
+  bar([0, 'maj7', 'C6', 2], [11, 'dom7', 'B7', 2]),
+  bar([10, 'dom7', 'B♭7', 2], [9, 'dom7', 'A7', 2]),
+  ...(last
+    ? [
+        // 마지막 A: D7·G7이 한 마디씩, 끝에 턴어라운드
+        bar([2, 'dom7', 'D7']),
+        bar([7, 'dom7', 'G7']),
+        bar([0, 'maj7', 'C']),
+        bar([2, 'm7', 'D−7', 2], [7, 'dom7', 'G7', 2]),
+      ]
+    : [
+        bar([2, 'dom7', 'D7', 2], [7, 'dom7', 'G7', 2]),
+        // 1번 엔딩은 C · D−7 G7, 2번 엔딩은 C 한 마디
+        bar([0, 'maj7', 'C', 2], [2, 'm7', 'D−7', 1], [7, 'dom7', 'G7', 1]),
+      ]),
+];
+
+const SEE_THE_LIGHT_B: TuneChord[][] = [
+  bar([4, 'dom7', 'E7']),
+  bar([4, 'dom7', 'E7']),
+  bar([3, 'dom7', 'E♭7']),
+  bar([3, 'dom7', 'E♭7']),
+  bar([2, 'dom7', 'D7']),
+  bar([2, 'dom7', 'D7']),
+  bar([3, 'm7', 'E♭−7', 2], [8, 'dom7', 'A♭7', 2]),
+  bar([2, 'm7', 'D−7', 2], [7, 'dom7', 'G7', 2]),
+];
+
+export const SEE_THE_LIGHT: Tune = {
+  id: 'im-beginning-to-see-the-light',
+  title: "I'm Beginning to See the Light",
+  short: 'See the Light',
+  composer: 'Ellington',
+  keyPc: 0,
+  beatsPerBar: 4,
+  bars: [
+    ...SEE_THE_LIGHT_A(false),
+    ...SEE_THE_LIGHT_A(false).slice(0, 6),
+    bar([2, 'dom7', 'D7', 2], [7, 'dom7', 'G7', 2]),
+    bar([0, 'maj7', 'C']),
+    ...SEE_THE_LIGHT_B,
+    ...SEE_THE_LIGHT_A(true),
+  ],
+};
+
+export const TUNES: Tune[] = [DAYS_OF_WINE_AND_ROSES, SEE_THE_LIGHT];
 
 /** 마디를 펴서 코드 순서대로 */
 export function tuneChords(tune: Tune): TuneChord[] {

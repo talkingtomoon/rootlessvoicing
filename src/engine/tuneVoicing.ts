@@ -14,6 +14,11 @@ import { ROOT_NAMES } from './spelling';
  * (ii–V 안에서 폼이 흔들리면 손 모양이 깨진다).
  *
  * 첫 코드는 엄지가 G4(67) 근처인 후보로 시작한다 — 너무 낮지도 높지도 않은 자리.
+ *
+ * **엄지 C4–C5는 곡 안에선 무른 제약이다.** 밖으로 나가면 반음당 `OUT_OF_BAND`를
+ * 비용에 더해, 보이스리딩이 확실히 이길 때만 나간다. 반음으로 내려가는 도미넌트 연쇄
+ * (E7→E♭7→D7)에서 마지막 한 칸이 범위를 넘는다고 손을 위로 튀게 할 수는 없다.
+ * 첫 코드만은 반드시 밴드 안에서 시작한다.
  */
 export type VoicedChord = {
   chord: TuneChord;
@@ -28,6 +33,16 @@ export type VoicedChord = {
 
 const FORMS: Form[] = ['A', 'B'];
 const START_TOP = 67; // G4
+/** 엄지가 C4–C5 밖으로 나간 반음당 비용. 성부 이동 반음과 같은 단위다 */
+const OUT_OF_BAND = 8;
+
+/** 엄지가 C4–C5 밖으로 나간 반음 수 (안에 있으면 0) */
+export function bandMiss(midi: number[]): number {
+  const top = midi[midi.length - 1];
+  if (top < TOP_MIN) return TOP_MIN - top;
+  if (top > TOP_MAX) return top - TOP_MAX;
+  return 0;
+}
 
 function candidates(chord: TuneChord): { form: Form; midi: number[] }[] {
   const out: { form: Form; midi: number[] }[] = [];
@@ -36,8 +51,7 @@ function candidates(chord: TuneChord): { form: Form; midi: number[] }[] {
     for (const shift of [-12, 0, 12]) {
       const midi = base.map((n) => n + shift);
       const top = midi[midi.length - 1];
-      // 엄지는 C4–C5, 전체는 손 범위 안 — canonical 규칙을 곡에서도 지킨다
-      if (top < TOP_MIN || top > TOP_MAX) continue;
+      // 손 범위만 단호하게 걸러낸다. 엄지 밴드는 bandMiss가 비용으로 물어놓는다
       if (midi[0] < HAND_MIN || top > HAND_MAX) continue;
       out.push({ form, midi });
     }
@@ -55,13 +69,14 @@ export function voiceTune(tune: Tune): VoicedChord[] {
     const options = candidates(chord);
     const best = options.reduce((bestSoFar, cand) => {
       if (!prev) {
-        // 첫 코드: 엄지가 G4에 가장 가까운 자리
-        const score = Math.abs(cand.midi[cand.midi.length - 1] - START_TOP);
-        const bestScore = Math.abs(bestSoFar.midi[bestSoFar.midi.length - 1] - START_TOP);
+        // 첫 코드: 밴드 안에서, 엄지가 G4에 가장 가까운 자리
+        const score = Math.abs(cand.midi[cand.midi.length - 1] - START_TOP) + 99 * bandMiss(cand.midi);
+        const bestScore =
+          Math.abs(bestSoFar.midi[bestSoFar.midi.length - 1] - START_TOP) + 99 * bandMiss(bestSoFar.midi);
         return score < bestScore ? cand : bestSoFar;
       }
-      const cost = distance(cand.midi, prev.midi);
-      const bestCost = distance(bestSoFar.midi, prev.midi);
+      const cost = distance(cand.midi, prev.midi) + OUT_OF_BAND * bandMiss(cand.midi);
+      const bestCost = distance(bestSoFar.midi, prev.midi) + OUT_OF_BAND * bandMiss(bestSoFar.midi);
       if (cost !== bestCost) return cost < bestCost ? cand : bestSoFar;
       // 같으면 폼을 유지하는 쪽
       if (cand.form === prev.form && bestSoFar.form !== prev.form) return cand;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DAYS_OF_WINE_AND_ROSES, TUNES, tuneChords } from '../tunes';
-import { voiceTune } from '../tuneVoicing';
+import { DAYS_OF_WINE_AND_ROSES, SEE_THE_LIGHT, TUNES, tuneChords } from '../tunes';
+import { bandMiss, voiceTune } from '../tuneVoicing';
 import { HAND_MIN, TOP_MAX, TOP_MIN } from '../placement';
 import { QUALITIES } from '../voicings';
 import { toGlyphs } from '../spelling';
@@ -88,5 +88,62 @@ describe('곡 보이싱 (voiceTune)', () => {
     const secondF = voiced.findIndex((v, i) => v.chord.label === 'Fmaj7' && i > 16);
     expect(voiced[secondF].form).toBe('B');
     expect(voiced[secondF].moved).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("I'm Beginning to See the Light", () => {
+  const light = SEE_THE_LIGHT;
+  const lit = voiceTune(light);
+  const at = (label: string, from = 0) => lit.findIndex((v, i) => i >= from && v.chord.label === label);
+  /** a → b가 네 성부 모두 같은 방향으로 반음 움직였는가 */
+  const slide = (i: number, step: number) =>
+    lit[i + 1].midi.every((n, j) => n - lit[i].midi[j] === step);
+
+  it('반복과 엔딩을 펜 34마디, 마디마다 4박', () => {
+    expect(light.bars).toHaveLength(34);
+    for (const [i, bar] of light.bars.entries()) {
+      expect(bar.reduce((s, c) => s + c.beats, 0), `${i + 1}마디`).toBe(light.beatsPerBar);
+    }
+    expect(TUNES.map((t) => t.id)).toContain(light.id);
+  });
+
+  it('차트 표기는 label에, 코드는 여섯 quality로', () => {
+    for (const c of tuneChords(light)) expect(QUALITIES, c.label).toContain(c.quality);
+    // F−6은 m6으로 (앞에 m7로 물러앉지 마라), C6는 maj7로
+    expect(tuneChords(light).find((c) => c.label === 'F−6')!.quality).toBe('m6');
+    expect(tuneChords(light).find((c) => c.label === 'C6')!.quality).toBe('maj7');
+    // 알터드로 적힐 자리가 없다 — 차트에 없으면 만들지 않는다
+    expect(tuneChords(light).some((c) => c.quality === 'dom7b9b13')).toBe(false);
+  });
+
+  it('B에서 E7 → E♭7 → D7은 네 성부가 반음씩 내려간다', () => {
+    const e7 = at('E7');
+    expect(lit[e7 + 1].chord.label).toBe('E7');
+    expect(slide(e7 + 1, -1), 'E7 → E♭7').toBe(true);
+    expect(lit[e7 + 3].chord.label).toBe('E♭7');
+    expect(slide(e7 + 3, -1), 'E♭7 → D7').toBe(true);
+    expect(lit[e7 + 4].chord.label).toBe('D7');
+  });
+
+  it('A의 B7 → B♭7 → A7도 반음 하행이다', () => {
+    const b7 = at('B7');
+    expect(slide(b7, -1), 'B7 → B♭7').toBe(true);
+    expect(slide(b7 + 1, -1), 'B♭7 → A7').toBe(true);
+  });
+
+  it('ii–V는 한 음만 (E♭−7 → A♭7, D−7 → G7)', () => {
+    expect(lit[at('A♭7')].moved).toBe(1);
+    expect(lit[at('G7', at('D−7'))].moved).toBe(1);
+  });
+
+  it('밴드를 나가도 손 범위 안이고, 멀리 흘러가지 않는다', () => {
+    expect(bandMiss(lit[0].midi), '첫 코드는 밴드 안').toBe(0);
+    for (const v of lit) {
+      const top = v.midi[v.midi.length - 1];
+      expect(v.midi[0], v.chord.label).toBeGreaterThanOrEqual(HAND_MIN);
+      expect(top, v.chord.label).toBeLessThanOrEqual(TOP_MAX);
+      // 반음 하행으로 내려가는 것까지만 허용한다 — 옥타브가 통째로 샤다면 버그다
+      expect(top, `${v.chord.label} 너무 낮다`).toBeGreaterThanOrEqual(TOP_MIN - 4);
+    }
   });
 });

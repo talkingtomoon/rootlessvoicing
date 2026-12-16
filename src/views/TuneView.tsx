@@ -26,8 +26,7 @@ type TempoId = (typeof TEMPOS)[number]['id'];
  * 폼(A/B)과 옥타브는 `voiceTune`이 보이스리딩으로 정한다 — 손으로 적지 마라.
  */
 export function TuneView({ onPractice }: Props) {
-  // 지금은 곡이 하나다. 늘어나면 여기 고르는 UI를 붙인다.
-  const [tuneId] = useState(TUNES[0].id);
+  const [tuneId, setTuneId] = useState(TUNES[0].id);
   const tune = TUNES.find((t) => t.id === tuneId) ?? TUNES[0];
   const voiced = useMemo(() => voiceTune(tune), [tune]);
 
@@ -86,6 +85,17 @@ export function TuneView({ onPractice }: Props) {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-6">
+      {TUNES.length > 1 && (
+        <div className="flex justify-center">
+          <Seg
+            options={TUNES.map((t) => t.id)}
+            labels={TUNES.map((t) => t.short)}
+            value={tuneId}
+            onChange={setTuneId}
+          />
+        </div>
+      )}
+
       <div className="text-center">
         <h2 className="font-display text-2xl text-ivory">{tune.title}</h2>
         <div className="mt-1 text-xs tracking-widest text-muted">
