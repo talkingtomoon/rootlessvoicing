@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Tune } from '../engine/tunes';
 import { TUNES } from '../engine/tunes';
-import { beatSeconds, voiceTune, type VoicedChord } from '../engine/tuneVoicing';
+import { beatSeconds, voiceTune, voiceTuneTones, type ShownChord, type VoicedChord } from '../engine/tuneVoicing';
 import { keyName, toGlyphs } from '../engine/spelling';
 import { playChord, playProgression, stopAll } from '../audio/audio';
 import { Keyboard, type KeyHighlight } from '../components/Keyboard';
 import { Seg } from '../components/Seg';
-import { getVoicing } from '../engine/voicings';
 
 type Props = {
   /** 이 곡으로 순서대로 연습하기 */
@@ -21,14 +20,22 @@ const TEMPOS = [
 
 type TempoId = (typeof TEMPOS)[number]['id'];
 
+/** 치는 층 — rootless(연습하는 것)와 코드톤(어제까지 치던 것) */
+type Layer = 'rootless' | 'tones';
+const LAYERS: Layer[] = ['rootless', 'tones'];
+const LAYER_LABELS = ['rootless', '코드톤'];
+
 /**
  * 곡 모드 — 차트를 보고, 한 코드씩 듣고, 전체를 이어서 듣는다.
  * 폼(A/B)과 옥타브는 `voiceTune`이 보이스리딩으로 정한다 — 손으로 적지 마라.
  */
 export function TuneView({ onPractice }: Props) {
   const [tuneId, setTuneId] = useState(TUNES[0].id);
+  const [layer, setLayer] = useState<Layer>('rootless');
   const tune = TUNES.find((t) => t.id === tuneId) ?? TUNES[0];
-  const voiced = useMemo(() => voiceTune(tune), [tune]);
+  const rootless = useMemo(() => voiceTune(tune), [tune]);
+  const tones = useMemo(() => voiceTuneTones(tune), [tune]);
+  const voiced: ShownChord[] = layer === 'tones' ? tones : rootless;
 
   const [tempo, setTempo] = useState<TempoId>('medium');
   const bpm = TEMPOS.find((t) => t.id === tempo)!.bpm;
@@ -52,6 +59,8 @@ export function TuneView({ onPractice }: Props) {
     stop();
     setCursor(0);
   }, [tuneId, stop]);
+  // 층을 바꾸면 멈춘다 — 예약된 오디오가 옆 층의 음을 들고 있다
+  useEffect(() => stop(), [layer, stop]);
 
   /** 전체 재생 — 오디오는 한 번에 스케줄하고, 화면 커서만 타이머로 따라간다 */
   function playAll(from = 0) {
@@ -79,22 +88,23 @@ export function TuneView({ onPractice }: Props) {
   const next = voiced[cursor + 1];
   const highlights: KeyHighlight[] = current.midi.map((midi, i) => ({
     midi,
-    label: getVoicing(current.chord.quality, current.form).degrees[i],
+    label: current.degrees[i],
     kind: 'answer',
   }));
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-6">
-      {TUNES.length > 1 && (
-        <div className="flex justify-center">
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {TUNES.length > 1 && (
           <Seg
             options={TUNES.map((t) => t.id)}
             labels={TUNES.map((t) => t.short)}
             value={tuneId}
             onChange={setTuneId}
           />
-        </div>
-      )}
+        )}
+        <Seg options={LAYERS} labels={LAYER_LABELS} value={layer} onChange={setLayer} />
+      </div>
 
       <div className="text-center">
         <h2 className="font-display text-2xl text-ivory">{tune.title}</h2>
@@ -128,7 +138,7 @@ export function TuneView({ onPractice }: Props) {
                     <span className={`font-display text-sm ${here ? 'text-ivory' : 'text-ivory-dim'}`}>
                       {chord.label}
                     </span>
-                    <span className="text-[10px] text-muted">{v.form}</span>
+                    <span className="text-[10px] text-muted">{v.tag}</span>
                   </button>
                 );
               })}
@@ -144,7 +154,7 @@ export function TuneView({ onPractice }: Props) {
           {next && <span className="font-display text-xl text-muted">{next.chord.label}</span>}
         </div>
         <div className="mt-1 text-sm text-ivory-dim">
-          {current.form}형 · {current.noteNames.map(toGlyphs).join(' ')}
+          {current.shape} · {current.noteNames.map(toGlyphs).join(' ')}
           {current.moved > 0 && <span className="text-muted"> · 앞 코드에서 {current.moved}성부</span>}
         </div>
       </div>
@@ -183,7 +193,9 @@ export function TuneView({ onPractice }: Props) {
       </button>
 
       <p className="text-center text-xs text-muted">
-        폼과 옥타브는 보이스리딩으로 정해진다. 차트 표기는 손으로 쓴 그대로고, 알터드는 7♭9♭13으로, F6는 maj7로 친다.
+        {layer === 'tones'
+          ? '코드톤은 근음을 포함한 네 음(1 3 5 7)이다. 전위는 보이스리딩으로 정해지고, 맨 아래 음은 C3 위로 두어 탁해지지 않게 한다. 알터드의 ♭9·♭13은 구성음이 아니라 여기엔 없다. 연습 버튼은 rootless로 돌아간다.'
+          : '폼과 옥타브는 보이스리딩으로 정해진다. 차트 표기는 손으로 쓴 그대로고, 알터드는 7♭9♭13으로, F6는 maj7로 친다.'}
       </p>
     </div>
   );
