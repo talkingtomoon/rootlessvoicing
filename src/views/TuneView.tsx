@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Tune } from '../engine/tunes';
-import { TUNES } from '../engine/tunes';
+import { sectionRange, TUNES } from '../engine/tunes';
 import { beatSeconds, voiceTune, voiceTuneTones, type ShownChord, type VoicedChord } from '../engine/tuneVoicing';
 import { keyName, toGlyphs } from '../engine/spelling';
 import { playChord, playProgression, stopAll } from '../audio/audio';
@@ -8,8 +8,8 @@ import { Keyboard, type KeyHighlight } from '../components/Keyboard';
 import { Seg } from '../components/Seg';
 
 type Props = {
-  /** 이 곡으로 순서대로 연습하기 */
-  onPractice: (tune: Tune) => void;
+  /** 이 곡으로 순서대로 연습하기. 구간을 고른 상태면 그 마디만 돌린다 */
+  onPractice: (tune: Tune, bars?: [number, number]) => void;
 };
 
 const TEMPOS = [
@@ -32,10 +32,23 @@ const LAYER_LABELS = ['rootless', '코드톤'];
 export function TuneView({ onPractice }: Props) {
   const [tuneId, setTuneId] = useState(TUNES[0].id);
   const [layer, setLayer] = useState<Layer>('rootless');
+  /** 골라 돌리는 구간. '' = 전체 */
+  const [sectionName, setSectionName] = useState('');
   const tune = TUNES.find((t) => t.id === tuneId) ?? TUNES[0];
   const rootless = useMemo(() => voiceTune(tune), [tune]);
   const tones = useMemo(() => voiceTuneTones(tune), [tune]);
-  const voiced: ShownChord[] = layer === 'tones' ? tones : rootless;
+  const whole: ShownChord[] = layer === 'tones' ? tones : rootless;
+
+  // 구간을 고르면 차트·재생·연습이 모두 그 마디만 본다.
+  // 보이스리딩은 곡 전체로 한 번 정해두고 잘라쓴다 — 구간마다 자리가 달라지면 안 된다
+  const sections = tune.sections ?? [];
+  const section = sections.find((x) => x.name === sectionName) ?? null;
+  const barRange: [number, number] = section ? section.bars : [1, tune.bars.length];
+  const bars = tune.bars.slice(barRange[0] - 1, barRange[1]);
+  const [firstChord, chordCount] = sectionRange(tune, section?.bars);
+  const voiced = whole.slice(firstChord, firstChord + chordCount);
+  /** 구간을 고르면 끝까지 가서 다시 시작한다 — 그게 반복 연습이다 */
+  const looping = section !== null;
 
   const [tempo, setTempo] = useState<TempoId>('medium');
   const bpm = TEMPOS.find((t) => t.id === tempo)!.bpm;
@@ -61,6 +74,11 @@ export function TuneView({ onPractice }: Props) {
   }, [tuneId, stop]);
   // 층을 바꾸면 멈춘다 — 예약된 오디오가 옆 층의 음을 들고 있다
   useEffect(() => stop(), [layer, stop]);
+  // 구간을 바꾸면 처음부터
+  useEffect(() => {
+    stop();
+    setCursor(0);
+  }, [sectionName, stop]);
 
   /** 전체 재생 — 오디오는 한 번에 스케줄하고, 화면 커서만 타이머로 따라간다 */
   function playAll(from = 0) {
@@ -75,7 +93,9 @@ export function TuneView({ onPractice }: Props) {
       timers.current.push(setTimeout(() => setCursor(from + i), ms));
     });
     const total = rest.reduce((s, v) => s + v.chord.beats * beat, 0);
-    timers.current.push(setTimeout(() => setPlaying(false), total * 1000));
+    timers.current.push(
+      setTimeout(() => (looping ? playAll(0) : setPlaying(false)), total * 1000),
+    );
   }
 
   function tapChord(index: number) {
@@ -106,6 +126,22 @@ export function TuneView({ onPractice }: Props) {
         <Seg options={LAYERS} labels={LAYER_LABELS} value={layer} onChange={setLayer} />
       </div>
 
+      {sections.length > 0 && (
+        <div className="flex flex-col items-center gap-1">
+          <Seg
+            options={['', ...sections.map((x) => x.name)]}
+            labels={['전체', ...sections.map((x) => x.name)]}
+            value={sectionName}
+            onChange={setSectionName}
+          />
+          <p className="text-xs text-muted">
+            {section
+              ? `${section.name} — ${section.bars[0]}–${section.bars[1]}마디만. 재생은 멈출 때까지 돌고, 연습도 이 구간만 낸다`
+              : '구간을 고르면 그 부분만 반복한다'}
+          </p>
+        </div>
+      )}
+
       <div className="text-center">
         <h2 className="font-display text-2xl text-ivory">{tune.title}</h2>
         <div className="mt-1 text-xs tracking-widest text-muted">
@@ -115,8 +151,8 @@ export function TuneView({ onPractice }: Props) {
 
       {/* 차트 — 한 줄에 네 마디 */}
       <div className="grid grid-cols-4 gap-1">
-        {tune.bars.map((barChords, barIdx) => {
-          const firstIndex = tune.bars.slice(0, barIdx).reduce((n, b) => n + b.length, 0);
+        {bars.map((barChords, barIdx) => {
+          const firstIndex = bars.slice(0, barIdx).reduce((n, b) => n + b.length, 0);
           const active = cursor >= firstIndex && cursor < firstIndex + barChords.length;
           return (
             <div
@@ -186,10 +222,10 @@ export function TuneView({ onPractice }: Props) {
       </div>
 
       <button
-        onClick={() => onPractice(tune)}
+        onClick={() => onPractice(tune, section ? section.bars : undefined)}
         className="self-center rounded-full bg-brass px-8 py-3 font-display text-xl text-felt-deep hover:opacity-90"
       >
-        이 곡으로 연습
+        {section ? `${section.name}만 연습` : '이 곡으로 연습'}
       </button>
 
       <p className="text-center text-xs text-muted">
@@ -201,11 +237,18 @@ export function TuneView({ onPractice }: Props) {
   );
 }
 
-/** 곡의 코드 순서를 그대로 연습 item으로 (중복은 처음 한 번만) */
-export function tuneItems(tune: Tune): { rootPc: number; quality: VoicedChord['chord']['quality']; form: 'A' | 'B' }[] {
+/**
+ * 곡의 코드 순서를 그대로 연습 item으로 (중복은 처음 한 번만).
+ * `bars`를 주면 그 구간만 — 폼은 **곡 전체로 정한 것**을 그대로 쓴다.
+ */
+export function tuneItems(
+  tune: Tune,
+  bars?: [number, number],
+): { rootPc: number; quality: VoicedChord['chord']['quality']; form: 'A' | 'B' }[] {
   const seen = new Set<string>();
   const out: { rootPc: number; quality: VoicedChord['chord']['quality']; form: 'A' | 'B' }[] = [];
-  for (const v of voiceTune(tune)) {
+  const [from, count] = sectionRange(tune, bars);
+  for (const v of voiceTune(tune).slice(from, from + count)) {
     const id = `${v.chord.rootPc}:${v.chord.quality}:${v.form}`;
     if (seen.has(id)) continue;
     seen.add(id);

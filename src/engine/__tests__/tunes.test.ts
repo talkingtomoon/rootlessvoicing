@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAYS_OF_WINE_AND_ROSES, SEE_THE_LIGHT, TUNES, tuneChords } from '../tunes';
+import { DAYS_OF_WINE_AND_ROSES, SEE_THE_LIGHT, TUNES, sectionRange, tuneChords } from '../tunes';
 import { bandMiss, voiceTune } from '../tuneVoicing';
 import { HAND_MIN, TOP_MAX, TOP_MIN } from '../placement';
 import { QUALITIES } from '../voicings';
@@ -99,12 +99,35 @@ describe("I'm Beginning to See the Light", () => {
   const slide = (i: number, step: number) =>
     lit[i + 1].midi.every((n, j) => n - lit[i].midi[j] === step);
 
-  it('반복과 엔딩을 펜 34마디, 마디마다 4박', () => {
-    expect(light.bars).toHaveLength(34);
+  it('A A B A 32마디, 마디마다 4박', () => {
+    expect(light.bars).toHaveLength(32);
     for (const [i, bar] of light.bars.entries()) {
       expect(bar.reduce((s, c) => s + c.beats, 0), `${i + 1}마디`).toBe(light.beatsPerBar);
     }
     expect(TUNES.map((t) => t.id)).toContain(light.id);
+  });
+
+  it('세 A가 정확히 같다 — 끝부분 변형은 없다', () => {
+    const label = (bars: typeof light.bars) => bars.map((b) => b.map((c) => `${c.label}:${c.beats}`).join('/'));
+    const a1 = label(light.bars.slice(0, 8));
+    expect(label(light.bars.slice(8, 16)), '둘째 A').toEqual(a1);
+    expect(label(light.bars.slice(24, 32)), '셋째 A').toEqual(a1);
+    // A는 D7 G7 다음 C 한 마디로 끝난다 (턴어라운드도, 늘어난 마디도 없다)
+    expect(a1[7]).toBe('C:4');
+  });
+
+  it('따로 돌릴 구간은 A와 B — 같은 구간을 두 번 적지 않는다', () => {
+    expect(light.sections).toEqual([
+      { name: 'A', bars: [1, 8] },
+      { name: 'B', bars: [17, 24] },
+    ]);
+    for (const tune of TUNES) {
+      for (const sec of tune.sections ?? []) {
+        expect(sec.bars[0], `${tune.short} ${sec.name}`).toBeGreaterThanOrEqual(1);
+        expect(sec.bars[1], `${tune.short} ${sec.name}`).toBeLessThanOrEqual(tune.bars.length);
+        expect(sec.bars[0]).toBeLessThan(sec.bars[1]);
+      }
+    }
   });
 
   it('차트 표기는 label에, 코드는 여섯 quality로', () => {
@@ -114,6 +137,21 @@ describe("I'm Beginning to See the Light", () => {
     expect(tuneChords(light).find((c) => c.label === 'C6')!.quality).toBe('maj7');
     // 알터드로 적힐 자리가 없다 — 차트에 없으면 만들지 않는다
     expect(tuneChords(light).some((c) => c.quality === 'dom7b9b13')).toBe(false);
+  });
+
+  it('구간을 코드 인덱스로 자른다 (sectionRange)', () => {
+    expect(sectionRange(light)).toEqual([0, tuneChords(light).length]);
+    // A는 1–8마디 = 앞의 13개 (두 코드짜리 일곱 마디 + C 한 마디)
+    const [aFrom, aCount] = sectionRange(light, [1, 8]);
+    expect(aFrom).toBe(0);
+    expect(lit.slice(aFrom, aFrom + aCount).map((v) => v.chord.label)).toEqual([
+      'C6', 'F\u22126', 'C6', 'A7', 'D7', 'G7', 'E\u266d\u22127', 'A\u266d7', 'C6', 'B7', 'B\u266d7', 'A7', 'D7', 'G7', 'C',
+    ]);
+    // B는 17–24마디
+    const [bFrom, bCount] = sectionRange(light, [17, 24]);
+    expect(lit.slice(bFrom, bFrom + bCount).map((v) => v.chord.label)).toEqual([
+      'E7', 'E7', 'E\u266d7', 'E\u266d7', 'D7', 'D7', 'E\u266d\u22127', 'A\u266d7', 'D\u22127', 'G7',
+    ]);
   });
 
   it('B에서 E7 → E♭7 → D7은 네 성부가 반음씩 내려간다', () => {

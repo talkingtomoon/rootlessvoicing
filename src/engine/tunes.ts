@@ -31,6 +31,11 @@ export type Tune = {
   beatsPerBar: number;
   /** 마디별 코드 */
   bars: TuneChord[][];
+  /**
+   * 따로 돌리면서 연습할 구간 — 마디 번호는 **1부터, 양쪽 포함**.
+   * 같은 구간이 여러 번 나오면 한 번만 적는다 (AABA면 A와 B 둘).
+   */
+  sections?: { name: string; bars: [number, number] }[];
 };
 
 const bar = (...chords: [number, ChordQuality, string, number?][]): TuneChord[] =>
@@ -78,31 +83,27 @@ export const DAYS_OF_WINE_AND_ROSES: Tune = {
     bar([5, 'maj7', 'F6']),
     bar([7, 'm7', 'Gm7', 2], [0, 'dom7', 'C7', 2]),
   ],
+  // ABAC — 두 번째 A는 첫 번째과 같아서 적지 않는다
+  sections: [
+    { name: 'A', bars: [1, 8] },
+    { name: 'B', bars: [9, 16] },
+    { name: 'C', bars: [25, 32] },
+  ],
 };
 
 
 /** I'm Beginning to See the Light — Ellington·Hodges·James·George, C장조 AABA.
  *  차트의 반복과 1·2번 엔딩을 펴서 34마디 (마지막 A에서 D7·G7이 한 마디씩 늘어난다). */
-const SEE_THE_LIGHT_A = (last: boolean): TuneChord[][] => [
+/** A — 8마디. 세 번 다 같다 (차트의 끝부분 변형은 뜨지 않는다) */
+const SEE_THE_LIGHT_A = (): TuneChord[][] => [
   bar([0, 'maj7', 'C6', 2], [5, 'm6', 'F−6', 2]),
   bar([0, 'maj7', 'C6', 2], [9, 'dom7', 'A7', 2]),
   bar([2, 'dom7', 'D7', 2], [7, 'dom7', 'G7', 2]),
   bar([3, 'm7', 'E♭−7', 2], [8, 'dom7', 'A♭7', 2]),
   bar([0, 'maj7', 'C6', 2], [11, 'dom7', 'B7', 2]),
   bar([10, 'dom7', 'B♭7', 2], [9, 'dom7', 'A7', 2]),
-  ...(last
-    ? [
-        // 마지막 A: D7·G7이 한 마디씩, 끝에 턴어라운드
-        bar([2, 'dom7', 'D7']),
-        bar([7, 'dom7', 'G7']),
-        bar([0, 'maj7', 'C']),
-        bar([2, 'm7', 'D−7', 2], [7, 'dom7', 'G7', 2]),
-      ]
-    : [
-        bar([2, 'dom7', 'D7', 2], [7, 'dom7', 'G7', 2]),
-        // 1번 엔딩은 C · D−7 G7, 2번 엔딩은 C 한 마디
-        bar([0, 'maj7', 'C', 2], [2, 'm7', 'D−7', 1], [7, 'dom7', 'G7', 1]),
-      ]),
+  bar([2, 'dom7', 'D7', 2], [7, 'dom7', 'G7', 2]),
+  bar([0, 'maj7', 'C']),
 ];
 
 const SEE_THE_LIGHT_B: TuneChord[][] = [
@@ -123,13 +124,10 @@ export const SEE_THE_LIGHT: Tune = {
   composer: 'Ellington',
   keyPc: 0,
   beatsPerBar: 4,
-  bars: [
-    ...SEE_THE_LIGHT_A(false),
-    ...SEE_THE_LIGHT_A(false).slice(0, 6),
-    bar([2, 'dom7', 'D7', 2], [7, 'dom7', 'G7', 2]),
-    bar([0, 'maj7', 'C']),
-    ...SEE_THE_LIGHT_B,
-    ...SEE_THE_LIGHT_A(true),
+  bars: [...SEE_THE_LIGHT_A(), ...SEE_THE_LIGHT_A(), ...SEE_THE_LIGHT_B, ...SEE_THE_LIGHT_A()],
+  sections: [
+    { name: 'A', bars: [1, 8] },
+    { name: 'B', bars: [17, 24] },
   ],
 };
 
@@ -138,4 +136,14 @@ export const TUNES: Tune[] = [DAYS_OF_WINE_AND_ROSES, SEE_THE_LIGHT];
 /** 마디를 펴서 코드 순서대로 */
 export function tuneChords(tune: Tune): TuneChord[] {
   return tune.bars.flat();
+}
+
+/**
+ * 구간(마디 번호, 1부터 양쪽 포함)에 해당하는 **코드 인덱스** — `[처음, 개수]`.
+ * 한 마디에 코드가 여럿이라 마디 번호로 바로 자를 수 없다. 화면·재생·연습이 다 이걸 쓴다.
+ */
+export function sectionRange(tune: Tune, bars?: [number, number]): [number, number] {
+  const count = (bs: TuneChord[][]) => bs.reduce((n, b) => n + b.length, 0);
+  if (!bars) return [0, count(tune.bars)];
+  return [count(tune.bars.slice(0, bars[0] - 1)), count(tune.bars.slice(bars[0] - 1, bars[1]))];
 }

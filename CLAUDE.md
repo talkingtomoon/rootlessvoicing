@@ -107,7 +107,7 @@ Bill Evans 계열 교재가 명시하는 알려진 예외다(Earl MacDonald의 �
 ### 곡 모드 (`engine/tunes.ts`, `engine/tuneVoicing.ts`, `views/TuneView.tsx`)
 
 실제 곡의 진행을 순서대로. 들어 있는 곡:
-The Days of Wine and Roses(Mancini, F) 32마디, I'm Beginning to See the Light(Ellington, C) 34마디.
+The Days of Wine and Roses(Mancini, F) 32마디, I'm Beginning to See the Light(Ellington, C) 32마디.
 곡이 둘 이상이면 화면 위에 `short` 이름으로 고르는 Seg가 붙는다.
 
 - **차트의 코드를 앱의 여섯 quality로 옮겨 적는다.** 곡 때문에 새 quality를 만들지 마라:
@@ -136,6 +136,13 @@ The Days of Wine and Roses(Mancini, F) 32마디, I'm Beginning to See the Light(
   - 알터드의 ♭9·♭13은 구성음이 아니라 이 층에 없다. 그 색은 rootless 층에만 있다
   - **연습(점수)는 여전히 rootless만이다.** 코드톤은 보고 듣는 층이지 채점 대상이 아니다 —
     진도·Leitner에 넣지 마라
+- **구간 연습** (`Tune.sections`, `sectionRange`) — 전체 / A / B … 로 잘라서 돌린다.
+  마디 번호는 1부터 양쪽 포함이고, **같은 구간이 여러 번 나오면 한 번만 적는다**(AABA → A와 B)
+  - 한 마디에 코드가 여럿이라 마디 번호로 바로 자를 수 없다 — 화면·재생·연습이 모두 `sectionRange`를 쓴다
+  - **보이스리딩은 곡 전체로 한 번 정해두고 잘라 쓴다.** 구간마다 자리가 달라지면 안 된다
+  - 구간을 고르면 전체 재생은 **멈출 때까지 돌고**(반복 연습), 연습 버튼도 그 구간의 코드만 낸다
+- See the Light는 **차트의 끝부분 변형을 뜨지 않는다** — A 세 번이 정확히 같은 8마디다.
+  마지막 A의 D7·G7 확장도, 턴어라운드도 없다. 그래야 A를 따로 돌릴 수 있고, 테스트가 세 A를 비교한다
 - `이 곡으로 연습` → `DrillRunner`를 **곡 순서 그대로**(`keepOrder`) 돌린다. 중복 코드는 처음 한 번만 낸다.
   진도는 보이싱 진도에 그대로 쌓인다 (곡 전용 저장소를 만들지 마라)
 - 곡을 더할 때는 `TUNES`에 추가하면 화면·재생·연습이 따라온다. 마디마다 박 합이 `beatsPerBar`여야 한다

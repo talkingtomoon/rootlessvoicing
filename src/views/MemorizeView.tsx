@@ -54,8 +54,9 @@ export function MemorizeView({ store, onFinish, degrees, onDegreesChange, settin
   const [quality, setQuality] = useState(loadLastQuality);
   const [form, setForm] = useState<Form>(loadLastForm);
   const [keyOrder, setKeyOrder] = useState<KeyOrder>(loadKeyOrder);
-  /** 곡 모드에서 연습할 곡 */
+  /** 곡 모드에서 연습할 곡과 구간(없으면 전체) */
   const [tune, setTune] = useState<Tune>(TUNES[0]);
+  const [tuneBars, setTuneBars] = useState<[number, number] | undefined>(undefined);
   const [degreeLabels, setDegreeLabels] = useState(loadDegreeLabels);
 
   /** 도수 드릴 풀 — 6 quality × 12루트 = 72개 (폼은 쓰지 않는다) */
@@ -108,7 +109,7 @@ export function MemorizeView({ store, onFinish, degrees, onDegreesChange, settin
   if (running && mode === 'tune') {
     return (
       <DrillRunner
-        draw={() => tuneItems(tune)}
+        draw={() => tuneItems(tune, tuneBars)}
         keepOrder
         showDegrees={degreeLabels}
         onExit={() => setRunning(false)}
@@ -165,8 +166,9 @@ export function MemorizeView({ store, onFinish, degrees, onDegreesChange, settin
 
       {mode === 'tune' ? (
         <TuneView
-          onPractice={(t) => {
+          onPractice={(t, bars) => {
             setTune(t);
+            setTuneBars(bars);
             setRunning(true);
           }}
         />
