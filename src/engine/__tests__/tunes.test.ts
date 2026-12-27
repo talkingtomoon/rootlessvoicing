@@ -107,13 +107,19 @@ describe("I'm Beginning to See the Light", () => {
     expect(TUNES.map((t) => t.id)).toContain(light.id);
   });
 
-  it('세 A가 정확히 같다 — 끝부분 변형은 없다', () => {
+  it('끝부분 늘어난 마디(outro)는 없고, 턴어라운드는 남아 있다', () => {
     const label = (bars: typeof light.bars) => bars.map((b) => b.map((c) => `${c.label}:${c.beats}`).join('/'));
     const a1 = label(light.bars.slice(0, 8));
-    expect(label(light.bars.slice(8, 16)), '둘째 A').toEqual(a1);
-    expect(label(light.bars.slice(24, 32)), '셋째 A').toEqual(a1);
-    // A는 D7 G7 다음 C 한 마디로 끝난다 (턴어라운드도, 늘어난 마디도 없다)
-    expect(a1[7]).toBe('C:4');
+    const a2 = label(light.bars.slice(8, 16));
+    const a3 = label(light.bars.slice(24, 32));
+    // 마지막 A는 첫 A와 같다 — D7·G7이 한 마디씩 늘어나지 않는다
+    expect(a3).toEqual(a1);
+    expect(a1[6]).toBe('D7:2/G7:2');
+    // 되돌아가는 A는 턴어라운드로 끝난다 (차트의 괄호 부분)
+    expect(a1[7]).toBe('C:2/D\u22127:1/G7:1');
+    // B로 넘어가는 A만 2번 엔딩으로 C 한 마디
+    expect(a2.slice(0, 7)).toEqual(a1.slice(0, 7));
+    expect(a2[7]).toBe('C:4');
   });
 
   it('따로 돌릴 구간은 A와 B — 같은 구간을 두 번 적지 않는다', () => {
@@ -145,7 +151,9 @@ describe("I'm Beginning to See the Light", () => {
     const [aFrom, aCount] = sectionRange(light, [1, 8]);
     expect(aFrom).toBe(0);
     expect(lit.slice(aFrom, aFrom + aCount).map((v) => v.chord.label)).toEqual([
-      'C6', 'F\u22126', 'C6', 'A7', 'D7', 'G7', 'E\u266d\u22127', 'A\u266d7', 'C6', 'B7', 'B\u266d7', 'A7', 'D7', 'G7', 'C',
+      'C6', 'F\u22126', 'C6', 'A7', 'D7', 'G7', 'E\u266d\u22127', 'A\u266d7', 'C6', 'B7', 'B\u266d7', 'A7', 'D7', 'G7',
+      // 끝 마디에 턴어라운드가 붙어 있다 — A를 혼자 돌려도 제자리로 돌아온다
+      'C', 'D\u22127', 'G7',
     ]);
     // B는 17–24마디
     const [bFrom, bCount] = sectionRange(light, [17, 24]);

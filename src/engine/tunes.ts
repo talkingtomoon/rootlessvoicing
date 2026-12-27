@@ -94,8 +94,13 @@ export const DAYS_OF_WINE_AND_ROSES: Tune = {
 
 /** I'm Beginning to See the Light — Ellington·Hodges·James·George, C장조 AABA.
  *  차트의 반복과 1·2번 엔딩을 펴서 34마디 (마지막 A에서 D7·G7이 한 마디씩 늘어난다). */
-/** A — 8마디. 세 번 다 같다 (차트의 끝부분 변형은 뜨지 않는다) */
-const SEE_THE_LIGHT_A = (): TuneChord[][] => [
+/**
+ * A — 8마디. **끝 마디만 다르다**:
+ * 위로 되돌아갈 땐 턴어라운드(`C · D−7 G7` — 차트의 1번 엔딩),
+ * B로 넘어갈 땐 C 한 마디(2번 엔딩).
+ * 마지막 A가 더 길게 늘어나는 차트의 끝부분은 뜨지 않는다 — D7·G7은 한 마디에 둘씩이다.
+ */
+const SEE_THE_LIGHT_A = (turnaround: boolean): TuneChord[][] => [
   bar([0, 'maj7', 'C6', 2], [5, 'm6', 'F−6', 2]),
   bar([0, 'maj7', 'C6', 2], [9, 'dom7', 'A7', 2]),
   bar([2, 'dom7', 'D7', 2], [7, 'dom7', 'G7', 2]),
@@ -103,7 +108,9 @@ const SEE_THE_LIGHT_A = (): TuneChord[][] => [
   bar([0, 'maj7', 'C6', 2], [11, 'dom7', 'B7', 2]),
   bar([10, 'dom7', 'B♭7', 2], [9, 'dom7', 'A7', 2]),
   bar([2, 'dom7', 'D7', 2], [7, 'dom7', 'G7', 2]),
-  bar([0, 'maj7', 'C']),
+  turnaround
+    ? bar([0, 'maj7', 'C', 2], [2, 'm7', 'D−7', 1], [7, 'dom7', 'G7', 1])
+    : bar([0, 'maj7', 'C']),
 ];
 
 const SEE_THE_LIGHT_B: TuneChord[][] = [
@@ -124,7 +131,7 @@ export const SEE_THE_LIGHT: Tune = {
   composer: 'Ellington',
   keyPc: 0,
   beatsPerBar: 4,
-  bars: [...SEE_THE_LIGHT_A(), ...SEE_THE_LIGHT_A(), ...SEE_THE_LIGHT_B, ...SEE_THE_LIGHT_A()],
+  bars: [...SEE_THE_LIGHT_A(true), ...SEE_THE_LIGHT_A(false), ...SEE_THE_LIGHT_B, ...SEE_THE_LIGHT_A(true)],
   sections: [
     { name: 'A', bars: [1, 8] },
     { name: 'B', bars: [17, 24] },

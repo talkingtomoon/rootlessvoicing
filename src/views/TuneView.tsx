@@ -149,37 +149,34 @@ export function TuneView({ onPractice }: Props) {
         </div>
       </div>
 
-      {/* 차트 — 한 줄에 네 마디 */}
+      {/* 차트 — **한 칸에 코드 하나**. 마디 단위로 묶으면 한 칸에 둘씩 들어가 누르기 어렵다.
+          마디 번호는 마디의 첫 코드에만 적는다 — 구간을 골라도 곡 전체 기준 번호다 */}
       <div className="grid grid-cols-4 gap-1">
-        {bars.map((barChords, barIdx) => {
+        {bars.flatMap((barChords, barIdx) => {
           const firstIndex = bars.slice(0, barIdx).reduce((n, b) => n + b.length, 0);
-          const active = cursor >= firstIndex && cursor < firstIndex + barChords.length;
-          return (
-            <div
-              key={barIdx}
-              className={`flex min-h-14 flex-col justify-center gap-0.5 rounded-lg border px-1 py-1.5 ${
-                active ? 'border-brass bg-surface' : 'border-line bg-felt-deep'
-              }`}
-            >
-              {barChords.map((chord, i) => {
-                const index = firstIndex + i;
-                const v = voiced[index];
-                const here = cursor === index;
-                return (
-                  <button
-                    key={i}
-                    onClick={() => tapChord(index)}
-                    className="flex items-baseline justify-center gap-1 leading-tight"
-                  >
-                    <span className={`font-display text-sm ${here ? 'text-ivory' : 'text-ivory-dim'}`}>
-                      {chord.label}
-                    </span>
-                    <span className="text-[10px] text-muted">{v.tag}</span>
-                  </button>
-                );
-              })}
-            </div>
-          );
+          return barChords.map((chord, i) => {
+            const index = firstIndex + i;
+            const here = cursor === index;
+            return (
+              <button
+                key={index}
+                onClick={() => tapChord(index)}
+                className={`flex min-h-12 flex-col items-center justify-center rounded-lg border px-1 py-1 ${
+                  here ? 'border-brass bg-surface' : 'border-line bg-felt-deep'
+                }`}
+              >
+                <span className="text-[9px] leading-none text-muted">
+                  {i === 0 ? barRange[0] + barIdx : '\u00a0'}
+                </span>
+                <span className="flex items-baseline gap-1 leading-tight">
+                  <span className={`font-display text-sm ${here ? 'text-ivory' : 'text-ivory-dim'}`}>
+                    {chord.label}
+                  </span>
+                  <span className="text-[10px] text-muted">{voiced[index].tag}</span>
+                </span>
+              </button>
+            );
+          });
         })}
       </div>
 
